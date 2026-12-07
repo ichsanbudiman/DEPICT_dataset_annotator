@@ -125,6 +125,66 @@ function layout(g) {
   };
 }
 
+function octoPts(x1, y1, x2, y2) {
+  const pts = [[x1, y1]];
+  const add = (x, y) => {
+    const p = pts[pts.length - 1];
+    if (Math.abs(p[0] - x) < 0.4 && Math.abs(p[1] - y) < 0.4) return;
+    pts.push([x, y]);
+  };
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const ady = Math.abs(dy);
+  const sign = dy >= 0 ? 1 : -1;
+  if (ady < 0.5) {
+    add(x2, y2);
+  } else if (dx >= ady) {
+    const lead = (dx - ady) / 2;
+    add(x1 + lead, y1);
+    add(x2 - lead, y2);
+    add(x2, y2);
+  } else if (dx > 8 && ady >= 1) {
+    const c = Math.min(12, dx / 2, ady / 2);
+    const xOut = x1 + dx / 2;
+    add(xOut - c, y1);
+    add(xOut, y1 + sign * c);
+    if (ady > c * 2 + 0.5) add(xOut, y2 - sign * c);
+    add(xOut + c, y2);
+    add(x2, y2);
+  } else {
+    const c = 12;
+    const xOut = x1 + 24;
+    const xIn = x2 - 24;
+    const lane = y1 + sign * Math.max(c * 2, Math.min(ady / 2, 48));
+    const into = y2 >= lane ? 1 : -1;
+    add(xOut - c, y1);
+    add(xOut, y1 + sign * c);
+    if (Math.abs(lane - y1) > c + 0.5) add(xOut, lane - sign * c);
+    add(xOut - c, lane);
+    add(xIn + c, lane);
+    add(xIn, lane + into * c);
+    if (Math.abs(y2 - lane) > c + 0.5) add(xIn, y2 - into * c);
+    add(xIn + c, y2);
+    add(x2, y2);
+  }
+  return pts;
+}
+
+function octoPath(pts) {
+  const n = (v) => Math.round(v * 10) / 10;
+  const d = pts.map((p, i) => (i ? "L" : "M") + n(p[0]) + "," + n(p[1])).join(" ");
+  let lx = pts[0][0], ly = pts[0][1], best = -1;
+  for (let i = 1; i < pts.length; i++) {
+    const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (len > best) {
+      best = len;
+      lx = (pts[i][0] + pts[i - 1][0]) / 2;
+      ly = (pts[i][1] + pts[i - 1][1]) / 2;
+    }
+  }
+  return { d: d, lx: lx, ly: ly - 6 };
+}
+
 function renderGraph(G, inst, selId, hotIdx) {
   if (!G || !G.nodes.length) return null;
   const L = layout(G);
@@ -143,7 +203,26 @@ function renderGraph(G, inst, selId, hotIdx) {
     const a = L.byId.get(e.from), b = L.byId.get(e.to);
     const inc = selId && (e.from === selId || e.to === selId);
     let d, lx, ly;
-    if (e.from === e.to) {
+    if (octagonal && e.from === e.to) {
+      const x = a.x + a.w, y = a.y + a.h / 2;
+      const route = octoPath([[x, y - 6], [x + 14, y - 6], [x + 22, y - 14], [x + 22, y + 14], [x + 14, y + 6], [x, y + 6]]);
+      d = route.d; lx = x + 26; ly = y - 16;
+    } else if (octagonal && Math.abs(a.x - b.x) < 8) {
+      const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x + b.w, y2 = b.y + b.h / 2;
+      const sign = y2 >= y1 ? 1 : -1;
+      const gap = Math.abs(y2 - y1);
+      const c = gap < 1 ? 0 : Math.min(12, gap / 2);
+      const xOut = Math.max(x1, x2) + 28;
+      const route = octoPath([
+        [x1, y1], [xOut - c, y1], [xOut, y1 + sign * c],
+        [xOut, y2 - sign * c], [xOut - c, y2], [x2, y2]
+      ]);
+      d = route.d; lx = route.lx; ly = route.ly;
+    } else if (octagonal) {
+      const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2;
+      const route = octoPath(octoPts(x1, y1, x2, y2));
+      d = route.d; lx = route.lx; ly = route.ly;
+    } else if (e.from === e.to) {
       const x = a.x + a.w, y = a.y + a.h / 2;
       d = "M" + x + "," + (y - 5) + " C" + (x + 20) + "," + (y - 16) + " " + (x + 20) + "," + (y + 16) + " " + x + "," + (y + 5);
       lx = x + 26; ly = y - 10;
@@ -253,20 +332,32 @@ function codePane(G, node, incident, hotIdx) {
     Array.from(marks.keys()).forEach(l => {
       for (let k = Math.max(base, l - PAD); k <= Math.min(last, l + PAD); k++) keep.add(k);
     });
-    const show = Array.from(keep).sort((a, b) => a - b);
+    const show = [];
+    if (fullSource) {
+      for (let l = base; l <= last; l++) show.push(l);
+    } else {
+      Array.from(keep).sort((a, b) => a - b).forEach(l => show.push(l));
+    }
 
     const pre = el("pre", "src");
-    let prev = null, firstSel = null;
-    show.forEach(l => {
+    const shown = new Set(show);
+    let prev = null, firstSel = null, hi = "";
+    for (let l = base; l <= last; l++) {
+      const line = src[l - base] || "";
+      if (!shown.has(l)) {
+        hi = javaTokens(line, hi).state;
+        continue;
+      }
       if (prev !== null && l > prev + 1) pre.append(el("span", "gap", "… lines " + (prev + 1) + "–" + (l - 1)));
       const cls = marks.get(l);
       const row = el("span", "row" + (cls ? " " + cls : ""));
       row.append(el("span", "no", String(l)));
-      row.append(document.createTextNode((src[l - base] || "") + "\n"));
+      hi = appendJava(row, line, hi);
+      row.append(document.createTextNode("\n"));
       pre.append(row);
       if (!firstSel && (cls === "sel" || cls === "hot")) firstSel = row;
       prev = l;
-    });
+    }
     if (show.length && show[0] > base) pre.insertBefore(el("span", "gap", "… lines " + base + "–" + (show[0] - 1)), pre.firstChild);
     if (show.length && show[show.length - 1] < last) pre.append(el("span", "gap", "… lines " + (show[show.length - 1] + 1) + "–" + last));
 
@@ -297,13 +388,32 @@ function codePane(G, node, incident, hotIdx) {
   });
   ms.sort((a, b) => a.s - b.s);
   let at = 0;
+  let hi = "";
+  const paint = (text, mark) => {
+    if (!text) return;
+    const lines = text.split("\n");
+    lines.forEach((line, i) => {
+      hi = appendJava(mark || pre, line, hi);
+      if (i < lines.length - 1) (mark || pre).append(document.createTextNode("\n"));
+    });
+    if (mark) pre.append(mark);
+  };
   ms.forEach(m => {
     if (m.s < at) return;
-    pre.append(document.createTextNode(src.slice(at, m.s)));
-    pre.append(el("mark", m.hot ? "hot" : null, src.slice(m.s, m.e)));
+    paint(src.slice(at, m.s), null);
+    paint(src.slice(m.s, m.e), el("mark", m.hot ? "hot" : null));
     at = m.e;
   });
-  pre.append(document.createTextNode(src.slice(at)));
+  paint(src.slice(at), null);
   return pre;
+}
+
+function appendJava(parent, line, state) {
+  const res = javaTokens(line, state);
+  res.tokens.forEach(t => {
+    if (!t.cls) parent.append(document.createTextNode(t.text));
+    else parent.append(el("span", "tok-" + t.cls, t.text));
+  });
+  return res.state;
 }
 

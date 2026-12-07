@@ -10,6 +10,7 @@ const SCRIPTS = [
   "boot.js",
   "records.js",
   "render.js",
+  "highlight.js",
   "graph.js",
   "annotate.js",
   "review.js",

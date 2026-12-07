@@ -63,7 +63,8 @@ function evidenceFor(G, pattern) {
 }
 
 let cursor = 0;
-let selected = null, hotEdge = -1, focus = false, prunedGraph = false;
+let selected = null, hotEdge = -1, focus = false, prunedGraph = false, fullSource = false, octagonal = false;
+let graphHeight = null, patternWidth = null;
 let pendingId = null;
 let draftNotes = new Map();   // typed notes, written only on Submit
 let draftLabels = new Map();  // clicked verdicts, written only on Submit

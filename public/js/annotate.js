@@ -49,7 +49,7 @@ function renderSubject() {
   if (!inst) {
     const e = el("div", "empty");
     e.append(el("h3", null, "Nothing to annotate yet"));
-    const p = el("p", "prose", "Load a corpus bundle from the Corpus tab and the first instance opens here, with its source above and the five decisions beneath it.");
+    const p = el("p", "prose", "Load a corpus bundle from the Corpus tab and the first instance opens here, with the five decisions beside the graph and the source beneath it.");
     p.style.margin = "0 auto"; e.append(p); host.append(e);
     return;
   }
@@ -144,6 +144,7 @@ function renderSubject() {
     const sl = el("div", "split-l"), sr = el("div", "split-r");
     split.append(sl, sr);
     host.append(split);
+    var code = el("div", "code-pane");
 
     const gw = renderGraph(GV, inst, selected, hotEdge);
     if (gw) sl.append(gw);
@@ -175,6 +176,7 @@ function renderSubject() {
     };
     mk2("focus", focus, focus ? "Focus · " + hidden + " shown" : "Focus",
         v => { focus = v; });
+    mk2("octo", octagonal, "Octagonal lines", v => { octagonal = v; });
     if (outN > 0) mk2("pruned", prunedGraph, "Pruned graph", v => { prunedGraph = v; });
     meta.append(togs);
     key.append(meta);
@@ -192,13 +194,22 @@ function renderSubject() {
     if (node.inModel === false) ch.append(el("span", "chip warn", "pruned"));
     if (node.scaffold) ch.append(el("span", "chip", "declared only"));
     const sp2 = el("div"); sp2.style.flex = "1 1 auto"; ch.append(sp2);
+    if (node.file && G.files && G.files[node.file] && node.lines) {
+      const fl = el("label", "toggle");
+      const cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = fullSource;
+      cb.addEventListener("change", () => { fullSource = cb.checked; render(); });
+      fl.append(cb, document.createTextNode("Full file"));
+      ch.append(fl);
+    }
     ch.append(el("span", "qname", node.qname));
-    sr.append(ch);
+    code.append(ch);
 
     if (node.file) {
       const ph = el("div", "facts");
       ph.append(el("span", "path", node.file + (node.lines ? ":" + node.lines[0] + "\u2013" + node.lines[1] : "")));
-      sr.append(ph);
+      code.append(ph);
     }
 
     if (node.facts) {
@@ -211,7 +222,7 @@ function renderSubject() {
         f.append(el("b", null, txt));
         fs.append(f);
       });
-      if (fs.childNodes.length) sr.append(fs);
+      if (fs.childNodes.length) code.append(fs);
     }
 
     const ownRel = (e) => e.rels.every(r =>
@@ -238,7 +249,7 @@ function renderSubject() {
         b.addEventListener("click", () => { hotEdge = on ? -1 : e._i; render(); });
         rs.append(b);
       });
-      sr.append(rs);
+      code.append(rs);
     }
 
     if (node.kind === "type") {
@@ -259,13 +270,26 @@ function renderSubject() {
           b.addEventListener("click", () => { selected = k.id; hotEdge = -1; render(); });
           ms.append(b);
         });
-        sr.append(ms);
+        code.append(ms);
       }
     }
 
-    sr.append(codePane(G, node, inc, hotEdge));
+    code.append(codePane(G, node, inc, hotEdge));
   } else {
     host.append(el("pre", "src", inst.source || "(no source in the bundle)"));
+  }
+
+  const reading = host.querySelector(".split-l") || host;
+  if (typeof code !== "undefined" && code) {
+    const bar = el("div", "grip grip-x");
+    bar.tabIndex = 0;
+    bar.title = "Drag up or down to resize the graph";
+    bar.setAttribute("role", "separator");
+    bar.setAttribute("aria-label", "Resize graph height");
+    bar.setAttribute("aria-orientation", "horizontal");
+    reading.append(bar);
+    bindGraphGrip(bar, "x");
+    reading.append(code);
   }
 
   if (Array.isArray(inst.context) && inst.context.length) {
@@ -273,11 +297,15 @@ function renderSubject() {
       const d = el("details", "ctx");
       d.append(el("summary", null, c.name || "supporting type"));
       d.append(el("pre", null, c.source || ""));
-      host.append(d);
+      reading.append(d);
     });
   }
 
   const v = el("div", "verdicts");
+  const foot = el("div", "foot");
+  const st = el("span", "status", canWrite === false ? "Read-only access — nothing is saved" : "");
+  st.id = "save-status";
+  foot.append(st);
   const locked = !!rec.submitted;
   if (locked) {
     const b = el("div", "lockbar");
@@ -316,7 +344,7 @@ function renderSubject() {
             btn.setAttribute("aria-pressed", next[pat] === btn.dataset.v ? "true" : "false");
           });
         });
-        appendSubmitChrome(v, inst);
+        appendSubmitChrome(foot, inst);
       });
       seg.append(b);
     });
@@ -333,20 +361,123 @@ function renderSubject() {
   ta.addEventListener("input", () => { draftNotes.set(inst.id, ta.value); });
   v.append(ta);
 
-  if (!locked) appendSubmitChrome(v, inst);
+  if (!locked) appendSubmitChrome(foot, inst);
 
-  host.append(v);
+  const side = host.querySelector(".split-r");
+  (side || host).append(v);
+  if (!locked) (side || host).append(foot);
+  if (side && window.matchMedia("(min-width: 1100px)").matches) {
+    const bar = el("div", "grip grip-y");
+    bar.tabIndex = 0;
+    bar.title = "Drag left or right to resize the graph";
+    bar.setAttribute("role", "separator");
+    bar.setAttribute("aria-label", "Resize graph width");
+    bar.setAttribute("aria-orientation", "vertical");
+    side.append(bar);
+    bindGraphGrip(bar, "y");
+  }
+  applyGraphPanes(host.querySelector(".split"));
+}
 
-  const f = el("div", "foot");
-  const prev = el("button", "btn", "← Previous");
-  prev.disabled = cursor === 0;
-  prev.addEventListener("click", () => { cursor = Math.max(0, cursor - 1); selected = null; hotEdge = -1; render(); });
-  const next = el("button", "btn primary", "Next instance →");
-  next.disabled = cursor >= instances.length - 1;
-  next.addEventListener("click", () => { cursor = Math.min(instances.length - 1, cursor + 1); selected = null; hotEdge = -1; render(); });
-  const st = el("span", "status", canWrite === false ? "Read-only access — nothing is saved" : "");
-  st.id = "save-status";
-  f.append(prev, next, st);
-  host.append(f);
+function applyGraphPanes(split) {
+  if (!split) return;
+  const left = split.querySelector(".split-l");
+  const right = split.querySelector(".split-r");
+  const gw = left && left.querySelector(".graph-wrap");
+  if (gw && graphHeight != null && left) {
+    const key = left.querySelector(".gkey");
+    const keyH = key ? key.offsetHeight : 0;
+    let h = graphHeight;
+    if (left.clientHeight > 0) {
+      const max = Math.max(100, left.clientHeight - keyH - 8 - 120);
+      h = Math.max(100, Math.min(max, h));
+      graphHeight = h;
+    }
+    gw.style.flex = "0 0 " + h + "px";
+    gw.style.maxHeight = h + "px";
+  }
+  if (right && patternWidth != null && window.matchMedia("(min-width: 1100px)").matches) {
+    let w = patternWidth;
+    if (split.clientWidth > 0) {
+      const max = Math.max(260, split.clientWidth - 280);
+      w = Math.max(260, Math.min(max, w));
+      patternWidth = w;
+    }
+    split.style.gridTemplateColumns = "minmax(0,1fr) " + w + "px";
+  }
+}
+
+function bindGraphGrip(handle, axis) {
+  const drag = (ev, startX, startY, startH, startW) => {
+    const split = handle.closest(".split");
+    if (!split) return;
+    const left = split.querySelector(".split-l");
+    const gw = left && left.querySelector(".graph-wrap");
+    const right = split.querySelector(".split-r");
+    if (axis === "x") {
+      if (!gw || !left) return;
+      const key = left.querySelector(".gkey");
+      const keyH = key ? key.getBoundingClientRect().height : 0;
+      let h = startH + (ev.clientY - startY);
+      const max = left.getBoundingClientRect().height - keyH - 8 - 120;
+      h = Math.max(100, Math.min(Math.max(100, max), h));
+      graphHeight = h;
+      gw.style.flex = "0 0 " + h + "px";
+      gw.style.maxHeight = h + "px";
+    } else if (right) {
+      let w = startW - (ev.clientX - startX);
+      const max = split.getBoundingClientRect().width - 280;
+      w = Math.max(260, Math.min(Math.max(260, max), w));
+      patternWidth = w;
+      split.style.gridTemplateColumns = "minmax(0,1fr) " + w + "px";
+    }
+  };
+  handle.addEventListener("pointerdown", (ev) => {
+    if (ev.button != null && ev.button !== 0) return;
+    ev.preventDefault();
+    const split = handle.closest(".split");
+    const gw = split && split.querySelector(".graph-wrap");
+    const right = split && split.querySelector(".split-r");
+    const startX = ev.clientX, startY = ev.clientY;
+    const startH = gw ? gw.getBoundingClientRect().height : 0;
+    const startW = right ? right.getBoundingClientRect().width : 0;
+    let dragging = true;
+    try { handle.setPointerCapture(ev.pointerId); } catch (err) {}
+    const move = (e) => { if (dragging) drag(e, startX, startY, startH, startW); };
+    const stop = () => { dragging = false; };
+    const end = () => {
+      stop();
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  });
+  handle.addEventListener("keydown", (ev) => {
+    const step = ev.shiftKey ? 48 : 20;
+    const split = handle.closest(".split");
+    const gw = split && split.querySelector(".graph-wrap");
+    const right = split && split.querySelector(".split-r");
+    if (axis === "x" && (ev.key === "ArrowUp" || ev.key === "ArrowDown") && gw) {
+      ev.preventDefault();
+      graphHeight = gw.getBoundingClientRect().height + (ev.key === "ArrowDown" ? step : -step);
+      applyGraphPanes(split);
+    }
+    if (axis === "y" && (ev.key === "ArrowLeft" || ev.key === "ArrowRight") && right) {
+      ev.preventDefault();
+      patternWidth = right.getBoundingClientRect().width + (ev.key === "ArrowLeft" ? step : -step);
+      applyGraphPanes(split);
+    }
+  });
+}
+
+const corpusDesk = document.querySelector("#view-ann .desk");
+const hideCorpus = $("hide-corpus");
+const showCorpus = $("show-corpus");
+if (corpusDesk && hideCorpus && showCorpus) {
+  hideCorpus.addEventListener("click", () => corpusDesk.classList.add("corpus-hidden"));
+  showCorpus.addEventListener("click", () => corpusDesk.classList.remove("corpus-hidden"));
 }
 

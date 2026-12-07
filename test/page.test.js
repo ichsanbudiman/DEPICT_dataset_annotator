@@ -17,5 +17,9 @@ test("the page includes each view and the script still parses", () => {
   assert.equal(js.includes("function openKappaHelp"), true);
   assert.equal(html.includes('id="set-help-dlg"'), true);
   assert.equal(js.includes("function openSetHelp"), true);
+  assert.equal(html.includes('id="hide-corpus"'), true);
+  assert.equal(html.includes('id="show-corpus"'), true);
+  assert.equal(js.includes("Full file"), true);
+  assert.equal(js.includes("fullSource"), true);
   new Function(js);
 });
