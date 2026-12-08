@@ -51,6 +51,11 @@ if (!columns("annotators").includes("disabled")) {
 if (!columns("instances").includes("updated_at")) {
   db.exec("ALTER TABLE instances ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''");
 }
+if (!columns("instances").includes("project")) {
+  db.exec("ALTER TABLE instances ADD COLUMN project TEXT NOT NULL DEFAULT ''");
+  db.exec("UPDATE instances SET project = COALESCE(json_extract(body, '$.project'), '')");
+}
+db.exec("CREATE INDEX IF NOT EXISTS instances_project ON instances(project)");
 if (!columns("annotators").includes("session_epoch")) {
   db.exec("ALTER TABLE annotators ADD COLUMN session_epoch TEXT NOT NULL DEFAULT ''");
 }

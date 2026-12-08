@@ -16,6 +16,7 @@ function memory() {
       ord INTEGER NOT NULL,
       blind INTEGER NOT NULL DEFAULT 0,
       body TEXT NOT NULL,
+      project TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL DEFAULT ''
     );
   `);

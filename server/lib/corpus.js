@@ -12,7 +12,7 @@ export function mergePrepared(db, prepared) {
     if (projects.length === 1) {
       project = projects[0];
       removed = db
-        .prepare("DELETE FROM instances WHERE json_extract(body, '$.project') = ?")
+        .prepare("DELETE FROM instances WHERE project = ?")
         .run(project).changes;
     }
 
@@ -22,12 +22,13 @@ export function mergePrepared(db, prepared) {
     let nextOrd = db.prepare("SELECT COALESCE(MAX(ord), -1) AS n FROM instances").get().n + 1;
 
     const upsert = db.prepare(
-      `INSERT INTO instances (id, ord, blind, body, updated_at)
-       VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO instances (id, ord, blind, project, body, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
-         ord = excluded.ord, blind = excluded.blind,
+         ord = excluded.ord, blind = excluded.blind, project = excluded.project,
          body = excluded.body, updated_at = excluded.updated_at`
     );
+    const previousBody = db.prepare("SELECT body FROM instances WHERE id = ?");
 
     let inserted = 0;
     let updated = 0;
@@ -36,13 +37,13 @@ export function mergePrepared(db, prepared) {
       const ord = had ? ordById.get(b.id) : nextOrd++;
       let row = b;
       if (had && !row.project) {
-        const prev = db.prepare("SELECT body FROM instances WHERE id = ?").get(b.id);
+        const prev = previousBody.get(b.id);
         if (prev) {
           const old = JSON.parse(prev.body);
           if (old.project) row = { ...b, project: old.project };
         }
       }
-      upsert.run(b.id, ord, row.blind ? 1 : 0, JSON.stringify(row), now);
+      upsert.run(b.id, ord, row.blind ? 1 : 0, row.project || "", JSON.stringify(row), now);
       if (had) updated += 1;
       else inserted += 1;
       ordById.set(b.id, ord);

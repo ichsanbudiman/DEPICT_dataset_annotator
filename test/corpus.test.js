@@ -11,6 +11,7 @@ function open() {
       ord INTEGER NOT NULL,
       blind INTEGER NOT NULL DEFAULT 0,
       body TEXT NOT NULL,
+      project TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL DEFAULT ''
     );
   `);
@@ -37,6 +38,10 @@ test("second project is added; first project is kept", () => {
   assert.equal(a.removed, 0);
   assert.equal(a.project, "Nutch");
   assert.equal(a.total, 2);
+  assert.deepEqual(
+    db.prepare("SELECT DISTINCT project FROM instances ORDER BY project").all().map((r) => r.project),
+    ["Nutch"]
+  );
 
   const b = mergePrepared(db, [jhot("j1")]);
   assert.equal(b.project, "JHotDraw");

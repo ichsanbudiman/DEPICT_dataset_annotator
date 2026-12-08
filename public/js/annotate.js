@@ -185,6 +185,13 @@ function renderSubject() {
     const node = G.byId.get(selected) || rootNode;
     const inc = G.edges.map((e, i) => Object.assign({ _i: e._i != null ? e._i : i }, e))
       .filter(e => (e.from === node.id || e.to === node.id) && edgeShown(e));
+    const ownRel = (e) => e.rels.every(r =>
+      r === "has_method" || r === "has_field" || r === "has_constructor");
+    const members = node.kind === "type"
+      ? inc.filter(e => e.from === node.id &&
+          e.rels.some(r => r === "has_method" || r === "has_field" || r === "has_constructor"))
+        .map(e => G.byId.get(e.to)).filter(Boolean)
+      : [];
 
     const ch = el("div", "code-h");
     ch.append(el("span", "nm", node.label));
@@ -194,6 +201,17 @@ function renderSubject() {
     if (node.inModel === false) ch.append(el("span", "chip warn", "pruned"));
     if (node.scaffold) ch.append(el("span", "chip", "declared only"));
     const sp2 = el("div"); sp2.style.flex = "1 1 auto"; ch.append(sp2);
+    const hasAttrs = (node.facts && Object.keys(node.facts).some(k => factText(node.facts[k])))
+      || members.length > 0;
+    if (hasAttrs) {
+      const al = el("label", "toggle");
+      const ac = el("input");
+      ac.type = "checkbox";
+      ac.checked = showNodeAttrs;
+      ac.addEventListener("change", () => { showNodeAttrs = ac.checked; render(); });
+      al.append(ac, document.createTextNode("Attributes"));
+      ch.append(al);
+    }
     if (node.file && G.files && G.files[node.file] && node.lines) {
       const fl = el("label", "toggle");
       const cb = el("input");
@@ -212,7 +230,7 @@ function renderSubject() {
       code.append(ph);
     }
 
-    if (node.facts) {
+    if (node.facts && showNodeAttrs) {
       const fs = el("div", "facts");
       Object.keys(node.facts).forEach(k => {
         const txt = factText(node.facts[k]);
@@ -225,8 +243,6 @@ function renderSubject() {
       if (fs.childNodes.length) code.append(fs);
     }
 
-    const ownRel = (e) => e.rels.every(r =>
-      r === "has_method" || r === "has_field" || r === "has_constructor");
     const chips = node.kind === "type" ? inc.filter(e => !ownRel(e)) : inc;
 
     if (chips.length) {
@@ -252,15 +268,10 @@ function renderSubject() {
       code.append(rs);
     }
 
-    if (node.kind === "type") {
-      const kids = inc.filter(e => e.from === node.id &&
-        e.rels.some(r => r === "has_method" || r === "has_field" || r === "has_constructor"))
-        .map(e => G.byId.get(e.to)).filter(Boolean);
-      if (kids.length) {
-        const ms = el("div", "members");
-
-        kids.sort((a, b) => (a.scaffold ? 1 : 0) - (b.scaffold ? 1 : 0));
-        kids.forEach(k => {
+    if (showNodeAttrs && members.length) {
+      const ms = el("div", "members");
+      members.sort((a, b) => (a.scaffold ? 1 : 0) - (b.scaffold ? 1 : 0));
+      members.forEach(k => {
           const b = el("button", "member" + (k.scaffold ? " quiet" : ""));
           b.append(el("span", "mk", k.kind));
           b.append(el("span", "ms", (k.facts && k.facts.signature) || k.label));
@@ -271,7 +282,6 @@ function renderSubject() {
           ms.append(b);
         });
         code.append(ms);
-      }
     }
 
     code.append(codePane(G, node, inc, hotEdge));
