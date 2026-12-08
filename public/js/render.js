@@ -5,9 +5,13 @@ function render() {
   const restore = typing
     ? { id: ae.id, start: ae.selectionStart, end: ae.selectionEnd, scroll: ae.scrollTop }
     : null;
-  renderIndex();
-  if (!typing) renderSubject();
-  renderReview();
+  const annOpen = !$("view-ann") || !$("view-ann").hidden;
+  const revOpen = $("view-rev") && !$("view-rev").hidden;
+  if (annOpen) {
+    renderIndex();
+    if (!typing) renderSubject();
+  }
+  if (revOpen) renderReview();
   const cs = $("cor-status");
   if (cs && !corpusBusy) {
     cs.textContent = instances.length ? instances.length + " instances loaded" : "No corpus loaded";

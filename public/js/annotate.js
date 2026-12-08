@@ -43,9 +43,18 @@ function appendSubmitChrome(v, inst) {
 }
 
 let detailLoading = null;
+function releaseOtherGraphs(id) {
+  instances.forEach(inst => {
+    if (inst.id === id || !inst.graph) return;
+    delete inst.graph;
+    delete inst.files;
+    delete inst._detailLoaded;
+  });
+}
 function ensureInstance(id) {
   if (!window.DESK_ADMIN || !window.DESK_ADMIN.loadInstance) return;
   if (detailLoading === id) return;
+  releaseOtherGraphs(id);
   detailLoading = id;
   window.DESK_ADMIN.loadInstance(id).then(doc => {
     const i = instances.findIndex(x => x.id === id);
@@ -72,16 +81,7 @@ function renderSubject() {
   const host = $("subject");
   const inst = current();
   host.textContent = "";
-  if (inst && !inst.graph && !inst._detailLoaded) {
-    const e = el("div", "empty");
-    e.append(el("h2", null, inst.root || inst.id));
-    e.append(el("p", null, inst._detailError
-      ? "Could not load this instance."
-      : "Loading this instance\u2026"));
-    host.append(e);
-    if (!inst._detailError) ensureInstance(inst.id);
-    return;
-  }
+  if (inst && !inst.graph && !inst._detailLoaded && !inst._detailError) ensureInstance(inst.id);
   if (!inst) {
     const e = el("div", "empty");
     e.append(el("h3", null, "Nothing to annotate yet"));
@@ -149,7 +149,17 @@ function renderSubject() {
     host.append(bar);
   }
 
-  if (G) {
+  if (!G && !inst._detailLoaded) {
+    const split = el("div", "split");
+    const sl = el("div", "split-l"), sr = el("div", "split-r");
+    split.append(sl, sr);
+    host.append(split);
+    const e = el("div", "empty");
+    e.append(el("p", null, inst._detailError
+      ? "Could not load this graph."
+      : "Loading the graph\u2026"));
+    sl.append(e);
+  } else if (G) {
     const rootNode = G.nodes.find(n => n.root) || G.nodes[0];
     if (!selected || !G.byId.has(selected)) { selected = rootNode.id; hotEdge = -1; }
     const sub = (keep) => {

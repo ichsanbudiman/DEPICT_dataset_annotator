@@ -17,10 +17,12 @@ function applyRole() {
 const views = { "tab-ann": "view-ann", "tab-rev": "view-rev",
                 "tab-cor": "view-cor", "tab-ppl": "view-ppl" };
 Object.keys(views).forEach(t => $(t).addEventListener("click", () => {
+  const opening = $(views[t]).hidden;
   Object.keys(views).forEach(k => {
     $(k).setAttribute("aria-selected", k === t ? "true" : "false");
     $(views[k]).hidden = k !== t;
   });
+  if (opening) render();
 }));
 
 document.addEventListener("keydown", (e) => {
