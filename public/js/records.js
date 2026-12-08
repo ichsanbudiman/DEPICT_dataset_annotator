@@ -47,18 +47,8 @@ function celebrateThanks() {
   ok.focus();
 }
 
-function submitJudgment(id) {
-  const inst = instances.find(i => i.id === id);
+function writeRecord(id, body, doneMsg) {
   const previous = mine.get(id);
-  const body = {
-    labels: labelsFor(id),
-    note: noteFor(id),
-    done: true,
-    blind: !!(inst && inst.blind),
-    updated: new Date().toISOString(),
-    submitted: true,
-    submitted_at: new Date().toISOString()
-  };
   mine.set(id, body);
   render();
   if (!db || !uid) return;
@@ -68,9 +58,11 @@ function submitJudgment(id) {
     .then(() => {
       draftNotes.delete(id);
       draftLabels.delete(id);
-      $("save-status") && ($("save-status").textContent = "Saved");
-      const left = instances.filter(i => !(mine.get(i.id) || {}).submitted).length;
-      if (instances.length && left === 0) celebrateThanks();
+      $("save-status") && ($("save-status").textContent = doneMsg);
+      if (body.submitted) {
+        const left = instances.filter(i => !(mine.get(i.id) || {}).submitted).length;
+        if (instances.length && left === 0) celebrateThanks();
+      }
     })
     .catch(e => {
       const code = e && e.code;
@@ -90,6 +82,28 @@ function submitJudgment(id) {
       }
       render();
     });
+}
+
+function recordBody(id, submitted) {
+  const inst = instances.find(i => i.id === id);
+  const body = {
+    labels: labelsFor(id),
+    note: noteFor(id),
+    done: !!submitted,
+    blind: !!(inst && inst.blind),
+    updated: new Date().toISOString(),
+    submitted: !!submitted
+  };
+  if (submitted) body.submitted_at = body.updated;
+  return body;
+}
+
+function saveDraft(id) {
+  writeRecord(id, recordBody(id, false), "Draft saved");
+}
+
+function submitJudgment(id) {
+  writeRecord(id, recordBody(id, true), "Saved");
 }
 
 function saveFinal(instId, pattern, value) {

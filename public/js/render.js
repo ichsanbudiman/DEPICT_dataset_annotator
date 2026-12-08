@@ -56,10 +56,16 @@ function visible() {
 function renderIndex() {
   const n = instances.length;
   const done = instances.filter(i => (mine.get(i.id) || {}).done).length;
+  const drafts = instances.filter(i => {
+    const r = mine.get(i.id);
+    return r && !r.submitted;
+  }).length;
   $("idx-count").textContent = n ? done + " / " + n : "—";
   $("bar").style.width = n ? Math.round(100 * done / n) + "%" : "0%";
   $("bar-note").textContent = n
-    ? (n - done) + " left · " + instances.filter(i => i.blind).length + " blind"
+    ? (n - done) + " left"
+      + (drafts ? " · " + drafts + " draft" + (drafts === 1 ? "" : "s") : "")
+      + " · " + instances.filter(i => i.blind).length + " blind"
     : "No instances loaded yet.";
 
   const ol = $("index"); ol.textContent = "";
@@ -70,7 +76,9 @@ function renderIndex() {
     const li = el("li");
     const b = el("button");
     b.setAttribute("aria-current", i === cursor ? "true" : "false");
-    const d = el("span", "dot" + ((mine.get(inst.id) || {}).done ? " done" : (inst.blind ? " blind" : "")));
+    const rec = mine.get(inst.id) || {};
+    const mark = rec.done ? " done" : (rec.submitted ? " done" : (mine.has(inst.id) ? " draft" : (inst.blind ? " blind" : "")));
+    const d = el("span", "dot" + mark);
     const nm = el("span", "nm", inst.root || inst.id);
     b.append(d, nm);
     b.addEventListener("click", () => { cursor = i; selected = null; hotEdge = -1; render(); });

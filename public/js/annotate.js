@@ -31,13 +31,16 @@ function appendSubmitChrome(v, inst) {
     v.append(box);
   } else {
     const sub = el("div", "subrow");
+    const draft = el("button", "btn", "Save draft");
+    draft.disabled = canWrite === false;
+    draft.addEventListener("click", () => saveDraft(inst.id));
     const btn = el("button", "btn primary", "Submit judgment");
     btn.disabled = canWrite === false || !all;
     btn.addEventListener("click", () => { pendingSubmit = inst.id; appendSubmitChrome(v, inst); });
-    sub.append(btn);
+    sub.append(draft, btn);
     sub.append(el("span", "status", all
-      ? "Nothing is stored until you submit. This locks the five answers and the note."
-      : "Decide all five patterns first. Nothing is stored until you submit."));
+      ? "Save a draft to come back, or submit to lock these five answers."
+      : "Save a draft with whatever you have decided. Submit needs all five, and it locks them."));
     v.append(sub);
   }
 }
@@ -103,6 +106,7 @@ function renderSubject() {
   if (cut.length) h.append(el("span", "chip", cut.join(" · ")));
   const sp = el("div"); sp.style.flex = "1 1 auto"; h.append(sp);
   if (rec.submitted) h.append(el("span", "chip done", "Submitted"));
+  else if (mine.has(inst.id)) h.append(el("span", "chip draft", "Draft"));
   if (inst.sample) h.append(el("span", "chip sample", "Example"));
   if (inst.blind) h.append(el("span", "chip warn", "Blind — no proposals"));
   else if (Array.isArray(inst.proposed) && inst.proposed.length)

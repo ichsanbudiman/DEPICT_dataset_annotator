@@ -168,6 +168,7 @@ main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .index .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--f-code);font-size:12px}
 .dot{width:7px;height:7px;border-radius:99px;background:var(--rule-2);flex:none}
 .dot.done{background:var(--yes)}
+.dot.draft{background:var(--accent)}
 .dot.blind{background:var(--maybe)}
 
 .subject-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;padding:13px 16px;border-bottom:1px solid var(--rule)}
@@ -179,6 +180,7 @@ main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 }
 .chip.warn{background:var(--maybe-soft);border-color:transparent;color:var(--maybe)}
 .chip.done{background:var(--yes-soft);border-color:transparent;color:var(--yes)}
+.chip.draft{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
 .lockbar{display:flex;flex-direction:column;gap:3px;margin:0 0 14px;padding:11px 14px;
   border:1px solid var(--yes);border-radius:10px;background:var(--yes-soft);font-size:13px}
 .lockbar b{color:var(--yes)}

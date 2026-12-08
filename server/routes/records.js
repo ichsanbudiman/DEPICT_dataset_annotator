@@ -40,12 +40,6 @@ records.put("/mine/:instanceId", requireUser, (req, res) => {
   }
 
   const b = req.body || {};
-  if (!b.submitted) {
-    return res.status(400).json({
-      error: "submit_only",
-      hint: "a record is written only when the judgment is submitted"
-    });
-  }
   const parsed = parseLabels(b.labels && typeof b.labels === "object" ? b.labels : {});
   if (parsed.error) {
     return res.status(400).json({ error: parsed.error, pattern: parsed.pattern, value: parsed.value });
@@ -53,15 +47,18 @@ records.put("/mine/:instanceId", requireUser, (req, res) => {
   const body = {
     labels: parsed.labels,
     note: typeof b.note === "string" ? b.note : "",
-    done: true,
+    done: false,
     blind: !!b.blind,
     updated: new Date().toISOString()
   };
-  if (!labelsComplete(body.labels)) {
-    return res.status(400).json({ error: "incomplete", hint: "decide every pattern first" });
+  if (b.submitted) {
+    if (!labelsComplete(body.labels)) {
+      return res.status(400).json({ error: "incomplete", hint: "decide every pattern first" });
+    }
+    body.done = true;
+    body.submitted = true;
+    body.submitted_at = typeof b.submitted_at === "string" ? b.submitted_at : body.updated;
   }
-  body.submitted = true;
-  body.submitted_at = typeof b.submitted_at === "string" ? b.submitted_at : body.updated;
   db.prepare(
     `INSERT INTO records (annotator_id, instance_id, body, updated_at)
      VALUES (?, ?, ?, ?)
