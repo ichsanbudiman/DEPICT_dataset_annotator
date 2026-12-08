@@ -1,3 +1,12 @@
+export function instanceSummary(row) {
+  return {
+    root: typeof row.root === "string" ? row.root : "",
+    hops: row.hops ?? null,
+    neighbourhood: row.neighbourhood || null,
+    proposed: Array.isArray(row.proposed) ? row.proposed : []
+  };
+}
+
 export function mergePrepared(db, prepared) {
   const now = new Date().toISOString();
   const list = prepared.map((b) => {
@@ -22,11 +31,11 @@ export function mergePrepared(db, prepared) {
     let nextOrd = db.prepare("SELECT COALESCE(MAX(ord), -1) AS n FROM instances").get().n + 1;
 
     const upsert = db.prepare(
-      `INSERT INTO instances (id, ord, blind, project, body, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO instances (id, ord, blind, project, summary, body, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          ord = excluded.ord, blind = excluded.blind, project = excluded.project,
-         body = excluded.body, updated_at = excluded.updated_at`
+         summary = excluded.summary, body = excluded.body, updated_at = excluded.updated_at`
     );
     const previousBody = db.prepare("SELECT body FROM instances WHERE id = ?");
 
@@ -43,7 +52,10 @@ export function mergePrepared(db, prepared) {
           if (old.project) row = { ...b, project: old.project };
         }
       }
-      upsert.run(b.id, ord, row.blind ? 1 : 0, row.project || "", JSON.stringify(row), now);
+      upsert.run(
+        b.id, ord, row.blind ? 1 : 0, row.project || "",
+        JSON.stringify(instanceSummary(row)), JSON.stringify(row), now
+      );
       if (had) updated += 1;
       else inserted += 1;
       ordById.set(b.id, ord);

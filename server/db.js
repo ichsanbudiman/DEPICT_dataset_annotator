@@ -3,6 +3,7 @@ import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
+import { instanceSummary } from "./lib/corpus.js";
 
 fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
 
@@ -56,6 +57,18 @@ if (!columns("instances").includes("project")) {
   db.exec("UPDATE instances SET project = COALESCE(json_extract(body, '$.project'), '')");
 }
 db.exec("CREATE INDEX IF NOT EXISTS instances_project ON instances(project)");
+if (!columns("instances").includes("summary")) {
+  db.exec("ALTER TABLE instances ADD COLUMN summary TEXT NOT NULL DEFAULT ''");
+  const pending = db.prepare(
+    "SELECT id, body FROM instances WHERE summary = ''"
+  ).all();
+  const fill = db.prepare("UPDATE instances SET summary = ? WHERE id = ?");
+  db.transaction(() => {
+    for (const row of pending) {
+      fill.run(JSON.stringify(instanceSummary(JSON.parse(row.body))), row.id);
+    }
+  })();
+}
 if (!columns("annotators").includes("session_epoch")) {
   db.exec("ALTER TABLE annotators ADD COLUMN session_epoch TEXT NOT NULL DEFAULT ''");
 }

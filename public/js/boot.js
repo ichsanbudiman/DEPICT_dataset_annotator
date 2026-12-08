@@ -21,12 +21,23 @@ use("user").then(u => {
 
 use("downloads").then(d => { downloads = d; render(); }).catch(() => {});
 
+function corpusKey(inst) {
+  return [
+    inst.id,
+    inst.project || "",
+    inst.root || "",
+    inst.blind ? 1 : 0,
+    inst.hops == null ? "" : String(inst.hops),
+    inst.neighbourhood || "",
+    (inst.proposed || []).join("\u001f"),
+    inst.updated || ""
+  ].join("\u0000");
+}
 function sameCorpus(a, b) {
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
-    if (a[i].id !== b[i].id) return false;
-    if (a[i] !== b[i] && JSON.stringify(a[i]) !== JSON.stringify(b[i])) return false;
+    if (corpusKey(a[i]) !== corpusKey(b[i])) return false;
   }
   return true;
 }

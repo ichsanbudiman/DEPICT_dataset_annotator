@@ -82,7 +82,11 @@
       var w = watchers[p];
       w.etag = null;
       fetch(api(p), { credentials: "same-origin" })
-        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (r) {
+          if (!r.ok) return null;
+          w.etag = r.headers.get("ETag");
+          return r.json();
+        })
         .then(function (d) {
           if (!d) return;
           w.last = d.docs || [];
@@ -172,6 +176,9 @@
     ME.id = m.id; ME.isOwner = !!m.isOwner; ME.name = m.name;
   }).catch(function () { /* the page itself is behind requireUser */ });
   window.DESK_ADMIN = {
+    loadInstance: function (id) {
+      return req("GET", "/instances/" + encodeURIComponent(id));
+    },
     loadCorpus: function (jsonText) {
       return fetch(api("/instances"), {
         method: "PUT",

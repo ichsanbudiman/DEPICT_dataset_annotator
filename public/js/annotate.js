@@ -42,10 +42,46 @@ function appendSubmitChrome(v, inst) {
   }
 }
 
+let detailLoading = null;
+function ensureInstance(id) {
+  if (!window.DESK_ADMIN || !window.DESK_ADMIN.loadInstance) return;
+  if (detailLoading === id) return;
+  detailLoading = id;
+  window.DESK_ADMIN.loadInstance(id).then(doc => {
+    const i = instances.findIndex(x => x.id === id);
+    if (i < 0 || !doc) return;
+    const prev = instances[i];
+    instances[i] = Object.assign({}, prev, doc, {
+      ord: prev.ord,
+      updated: prev.updated,
+      blind: prev.blind
+    });
+    instances[i]._detailLoaded = true;
+    delete instances[i]._detailError;
+    if ((instances[cursor] || {}).id === id) render();
+  }).catch(() => {
+    const i = instances.findIndex(x => x.id === id);
+    if (i >= 0) instances[i]._detailError = true;
+    if ((instances[cursor] || {}).id === id) render();
+  }).finally(() => {
+    if (detailLoading === id) detailLoading = null;
+  });
+}
+
 function renderSubject() {
   const host = $("subject");
   const inst = current();
   host.textContent = "";
+  if (inst && !inst.graph && !inst._detailLoaded) {
+    const e = el("div", "empty");
+    e.append(el("h2", null, inst.root || inst.id));
+    e.append(el("p", null, inst._detailError
+      ? "Could not load this instance."
+      : "Loading this instance\u2026"));
+    host.append(e);
+    if (!inst._detailError) ensureInstance(inst.id);
+    return;
+  }
   if (!inst) {
     const e = el("div", "empty");
     e.append(el("h3", null, "Nothing to annotate yet"));
