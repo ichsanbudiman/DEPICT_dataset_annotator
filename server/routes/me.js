@@ -10,6 +10,7 @@ me.get("/", (req, res) => {
     name: req.user.name,
     role: req.user.role,
     isOwner: req.user.role === "owner",
-    canWrite: true
+    canWrite: true,
+    includeJudgments: req.user.include_judgments !== 0
   });
 });

@@ -70,11 +70,25 @@ records.put("/mine/:instanceId", requireUser, (req, res) => {
 
 records.get("/all", requireOwner, (req, res) => {
   const who = typeof req.query.annotator === "string" ? req.query.annotator : null;
-  const version = perUser(req, res, versionOf("records") + (who ? ":" + who : ""));
+  const countedIds = db.prepare(
+    "SELECT id FROM annotators WHERE include_judgments = 1 ORDER BY id"
+  ).all().map((r) => r.id);
+  const version = perUser(
+    req, res,
+    versionOf("records") + ":in=" + countedIds.join(",") + (who ? ":" + who : "")
+  );
   if (etagMatch(req, version)) return res.status(304).end();
+  const counted = new Set(countedIds);
+  if (who && !counted.has(who)) {
+    return res.json({ version, docs: [] });
+  }
   const rows = who
     ? db.prepare("SELECT annotator_id, instance_id, body FROM records WHERE annotator_id = ?").all(who)
-    : db.prepare("SELECT annotator_id, instance_id, body FROM records").all();
+    : db.prepare(
+      `SELECT r.annotator_id, r.instance_id, r.body FROM records r
+       JOIN annotators a ON a.id = r.annotator_id
+       WHERE a.include_judgments = 1`
+    ).all();
   res.json({
     version,
     docs: rows.map((r) => ({

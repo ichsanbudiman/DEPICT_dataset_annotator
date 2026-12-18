@@ -120,6 +120,13 @@ export function setDisabled(id, disabled) {
   return info.changes > 0;
 }
 
+export function setIncluded(id, include) {
+  const info = db
+    .prepare("UPDATE annotators SET include_judgments = ? WHERE id = ?")
+    .run(include ? 1 : 0, id);
+  return info.changes > 0;
+}
+
 export function createAnnotator({ name, role = "annotator" }) {
   const token = newToken();
   const id = crypto.randomBytes(9).toString("base64url");

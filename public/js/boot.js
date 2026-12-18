@@ -15,6 +15,7 @@ use("user").then(u => {
   Promise.resolve(u.can ? u.can("data.write") : null).then(c => { canWrite = c; render(); }).catch(() => {});
   Promise.resolve(u.me ? u.me() : null).then(me => {
     const nm = (me && me.name) || "";
+    includeSelf = !me || me.includeJudgments !== false;
     $("who").textContent = (nm ? nm : "Signed in") + (isOwner ? " · owner" : "");
   }).catch(() => { $("who").textContent = "Signed in"; });
 }).catch(() => { applyRole(); });

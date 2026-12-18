@@ -20,6 +20,7 @@ function renderPeople() {
       tr.append(el("td", "num tnum", String(r.completed != null ? r.completed : "—")));
       const st = el("td");
       st.append(el("span", r.disabled ? "chip warn" : "chip", r.disabled ? "disabled" : "active"));
+      if (!r.include_judgments) st.append(el("span", "chip warn", "left out"));
       tr.append(st);
       tr.append(el("td", null, r.last_seen_at
         ? r.last_seen_at.slice(0, 16).replace("T", " ") : "never"));
@@ -61,6 +62,18 @@ function renderPeople() {
         });
         bar.append(tog);
 
+        const inc = el("button", "btn", r.include_judgments ? "Leave out" : "Include");
+        inc.addEventListener("click", () => {
+          const next = !r.include_judgments;
+          window.DESK_ADMIN.setIncluded(r.id, next).then(() => {
+            if (r.id === uid) includeSelf = next;
+            renderPeople();
+            reloadAll();
+            render();
+          }).catch(fail);
+        });
+        bar.append(inc);
+
         const del = el("button", "btn danger", "Remove");
         del.addEventListener("click", () => {
           pendingPerson = { id: r.id, action: "remove" }; renderPeople();
@@ -73,7 +86,8 @@ function renderPeople() {
     });
 
     $("ppl-status").textContent = rows.length
-      ? rows.length + " people · " + rows.filter(x => x.disabled).length + " disabled"
+      ? rows.length + " people · " + rows.filter(x => x.disabled).length + " disabled · " +
+        rows.filter(x => !x.include_judgments).length + " left out"
       : "Nobody yet";
   }).catch(fail);
 

@@ -12,7 +12,11 @@ export const dataset = Router();
 
 dataset.get("/", requireOwner, (req, res) => {
   const instances = db.prepare("SELECT id, body FROM instances ORDER BY ord").all();
-  const recs = db.prepare("SELECT annotator_id, instance_id, body FROM records").all();
+  const recs = db.prepare(
+    `SELECT r.annotator_id, r.instance_id, r.body FROM records r
+     JOIN annotators a ON a.id = r.annotator_id
+     WHERE a.include_judgments = 1`
+  ).all();
   const fins = db.prepare("SELECT instance_id, body FROM final").all();
 
   const byInstance = new Map();

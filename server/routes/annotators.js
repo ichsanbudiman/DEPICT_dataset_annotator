@@ -10,12 +10,12 @@
 
 import { Router } from "express";
 import { db } from "../db.js";
-import { requireOwner, createAnnotator, rotateToken, setDisabled } from "../auth.js";
+import { requireOwner, createAnnotator, rotateToken, setDisabled, setIncluded } from "../auth.js";
 
 export const annotators = Router();
 
 const listQuery = db.prepare(
-  `SELECT a.id, a.name, a.role, a.disabled, a.created_at, a.last_seen_at,
+  `SELECT a.id, a.name, a.role, a.disabled, a.include_judgments, a.created_at, a.last_seen_at,
           (SELECT COUNT(*) FROM records r WHERE r.annotator_id = a.id) AS records,
           (SELECT COUNT(*) FROM records r WHERE r.annotator_id = a.id
              AND json_extract(r.body, '$.submitted') = 1) AS completed
@@ -39,6 +39,14 @@ annotators.post("/:id/rotate", requireOwner, (req, res) => {
   const out = rotateToken(req.params.id);
   if (!out) return res.status(404).json({ error: "no_such_annotator" });
   res.json(out);
+});
+
+annotators.post("/:id/included", requireOwner, (req, res) => {
+  const include = !!(req.body && req.body.include);
+  if (!setIncluded(req.params.id, include)) {
+    return res.status(404).json({ error: "no_such_annotator" });
+  }
+  res.json({ ok: true, include });
 });
 
 annotators.post("/:id/disabled", requireOwner, (req, res) => {

@@ -49,6 +49,9 @@ const columns = (table) => db.prepare(`PRAGMA table_info(${table})`).all().map((
 if (!columns("annotators").includes("disabled")) {
   db.exec("ALTER TABLE annotators ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0");
 }
+if (!columns("annotators").includes("include_judgments")) {
+  db.exec("ALTER TABLE annotators ADD COLUMN include_judgments INTEGER NOT NULL DEFAULT 1");
+}
 if (!columns("instances").includes("updated_at")) {
   db.exec("ALTER TABLE instances ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''");
 }

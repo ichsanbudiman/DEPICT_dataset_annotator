@@ -66,6 +66,7 @@ let cursor = 0;
 let selected = null, hotEdge = -1, focus = false, prunedGraph = false, fullSource = false, octagonal = false, showNodeAttrs = true;
 let graphHeight = null, patternWidth = null;
 let pendingId = null;
+let includeSelf = true;
 let draftNotes = new Map();   // typed notes, written only on Submit
 let draftLabels = new Map();  // clicked verdicts, written only on Submit
 let corpusBusy = false;       // keep upload status from being overwritten

@@ -153,7 +153,9 @@
     isOwner: function () { return ME.isOwner; },
     id: function () { return Promise.resolve(ME.id); },
     can: function () { return Promise.resolve(true); },
-    me: function () { return Promise.resolve({ name: ME.name }); }
+    me: function () {
+      return Promise.resolve({ name: ME.name, includeJudgments: ME.includeJudgments !== false });
+    }
   };
 
   var downloads = {
@@ -174,6 +176,7 @@
   // The app calls use() during boot, so identity has to be known first.
   var ready = req("GET", "/me").then(function (m) {
     ME.id = m.id; ME.isOwner = !!m.isOwner; ME.name = m.name;
+    ME.includeJudgments = m.includeJudgments !== false;
   }).catch(function () { /* the page itself is behind requireUser */ });
   window.DESK_ADMIN = {
     loadInstance: function (id) {
@@ -203,6 +206,9 @@
     rotate: function (id) { return req("POST", "/annotators/" + encodeURIComponent(id) + "/rotate"); },
     setDisabled: function (id, disabled) {
       return req("POST", "/annotators/" + encodeURIComponent(id) + "/disabled", { disabled: !!disabled });
+    },
+    setIncluded: function (id, include) {
+      return req("POST", "/annotators/" + encodeURIComponent(id) + "/included", { include: !!include });
     },
     remove: function (id) {
       return req("DELETE", "/annotators/" + encodeURIComponent(id) +

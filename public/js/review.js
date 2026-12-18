@@ -3,8 +3,9 @@ function currentRows() {
   const own = Array.from(mine, ([k, v]) =>
     Object.assign({ annotator: uid || "me", instance: k }, v));
   if (!isOwner) return own;
-  const seen = new Set(own.map(r => r.annotator + "\u0000" + r.instance));
-  return own.concat(allRecords.filter(r => !seen.has(r.annotator + "\u0000" + r.instance)));
+  const counted = includeSelf ? own : [];
+  const seen = new Set(counted.map(r => r.annotator + "\u0000" + r.instance));
+  return counted.concat(allRecords.filter(r => !seen.has(r.annotator + "\u0000" + r.instance)));
 }
 
 function renderReview() {
